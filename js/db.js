@@ -122,4 +122,4 @@ export async function isPersisted() {
 // Screens re-render when data changes; the backup module listens here too.
 const listeners = new Set();
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-function notifyChange() { for (const fn of listeners) fn(); }
+export function notifyChange() { for (const fn of listeners) fn(); }

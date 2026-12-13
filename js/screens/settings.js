@@ -7,10 +7,11 @@ const LABELS = {
   weights: 'שקילות', plans: 'אימונים מתוכננים', templates: 'תבניות אימון',
 };
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 
 export default async function settings(root, { go }) {
   const persisted = await db.isPersisted();
+  const targets = await db.getSetting('targets');
   const counts = await Promise.all(Object.keys(LABELS).map(async (k) => [k, await db.count(k)]));
 
   root.append(
@@ -34,9 +35,10 @@ export default async function settings(root, { go }) {
       h('div', { style: { fontWeight: 500, marginBottom: '6px' } }, 'מה שמור עכשיו'),
       counts.map(([k, n]) => h('div', { class: 'list-row' }, h('span', null, LABELS[k]), h('span', { class: 'muted num' }, n)))),
 
-    h('div', { class: 'card stack' },
-      h('div', { style: { fontWeight: 500 } }, 'פרופיל ויעד קלורי'),
-      h('span', { class: 'soon' }, 'משימה 6')),
+    h('button', { class: 'card tap', onClick: () => go('profile?back=settings'), style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', textAlign: 'start' } },
+      h('span', null, h('div', { style: { fontWeight: 500 } }, 'פרופיל ויעד קלורי'),
+        h('div', { class: 'muted' }, targets ? `${targets.kcal.toLocaleString('he-IL')} קק"ל · ${targets.protein} ג׳ חלבון` : 'עוד לא מולא')),
+      icon('chevL', 18)),
     h('div', { class: 'card stack' },
       h('div', { style: { fontWeight: 500 } }, 'גיבוי ל-Google Drive וייצוא'),
       h('span', { class: 'soon' }, 'משימה 10')),

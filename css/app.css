@@ -291,3 +291,12 @@ select.field { padding: 0 6px; appearance: none; -webkit-appearance: none; }
 .day-nav { display: flex; align-items: center; gap: 4px; }
 .entry { width: 100%; border: 0; background: none; color: var(--text); text-align: start; padding: 6px 0; }
 .stack > .field, .mf .field { flex: none; }
+.card.tap { border: 0; color: var(--text); font: inherit; }
+.card.tap:active { background: var(--card-2); }
+.opt {
+  width: 100%; min-height: 54px; border: 1px solid var(--line); border-radius: 14px; background: none;
+  color: var(--text); text-align: start; padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-size: 15px;
+}
+.opt small { color: var(--muted); font-size: 12px; }
+.opt.on { border-color: var(--food); box-shadow: inset 0 0 0 1px var(--food); }
+.opt.on b { color: var(--food); }

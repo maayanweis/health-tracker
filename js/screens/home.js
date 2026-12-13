@@ -3,6 +3,7 @@ import { h, icon, bar, dot, fmt } from '../ui.js';
 import * as db from '../db.js';
 import { iso, addDays, weekStart, longLabel, greeting, WEEKDAYS_SHORT } from '../dates.js';
 import { GOALS } from '../goals.js';
+import { GOAL_KG } from '../energy.js';
 
 export default async function home(root, { go }) {
   const today = iso();
@@ -23,10 +24,10 @@ export default async function home(root, { go }) {
     h('div', { class: 'page-head' },
       h('div', null, h('div', { class: 'sub' }, longLabel(today)), h('h1', null, greeting())),
       h('button', { class: 'icon-btn', 'aria-label': 'הגדרות', onClick: () => go('settings') }, icon('settings', 20))),
-    activeWorkout && h('div', { class: 'card stack', style: { border: '1px solid var(--lime)' } },
+    activeWorkout ? h('div', { class: 'card stack', style: { border: '1px solid var(--lime)' } },
       h('div', { class: 'muted' }, 'אימון בתהליך'),
       h('div', { class: 'title ltr', style: { textAlign: 'right' } }, activeWorkout.title),
-      h('button', { class: 'btn', onClick: () => go('workout/active') }, 'המשך אימון')),
+      h('button', { class: 'btn', onClick: () => go('workout/active') }, 'המשך אימון')) : '',
     caloriesCard(targets, foodToday, go),
     todayCard(plansToday, workouts.filter((w) => w.date === today), go),
     weekCard(ws, today, workouts, runs),
@@ -43,7 +44,7 @@ function caloriesCard(targets, items, go) {
     return h('div', { class: 'card stack' },
       h('span', { class: 'muted' }, 'חסר להיום'),
       h('div', { class: 'empty' }, 'עוד אין יעד קלורי. הוא יחושב מהמשקל, הגובה והגיל שלך.'),
-      h('button', { class: 'btn ghost small', onClick: () => go('settings') }, 'להגדרת פרופיל'));
+      h('button', { class: 'btn ghost small', onClick: () => go('profile?back=home') }, 'להגדרת פרופיל'));
   }
   const left = Math.max(0, targets.kcal - eaten.kcal);
   const macro = (label, key) => h('div', null,
@@ -111,11 +112,11 @@ function weightCard(weights, go) {
   }
   const prev = weights.at(-2);
   const delta = prev ? last.kg - prev.kg : 0;
-  return h('div', { class: 'card', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+  return h('button', { class: 'card tap', 'aria-label': 'משקל: פתיחה', onClick: () => go('weigh'), style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', textAlign: 'start' } },
     h('div', null,
       h('div', { class: 'muted' }, 'משקל'),
       h('div', { class: 'num', style: { fontSize: '22px', fontWeight: 700, color: 'var(--weight)' } }, fmt.kg(last.kg), ' ', h('small', { style: { fontSize: '13px' } }, 'ק"ג')),
-      h('div', { class: 'muted' }, `${delta >= 0 ? '+' : ''}${fmt.kg(delta)} מהשקילה הקודמת · יעד 75`)),
+      h('div', { class: 'muted' }, `${delta >= 0 ? '+' : ''}${fmt.kg(delta)} מהשקילה הקודמת · יעד ${GOAL_KG}`)),
     sparkline(weights.slice(-8).map((w) => w.kg)));
 }
 

@@ -28,7 +28,7 @@ export default async function nutrition(root, { go, query }) {
       : [
         h('div', { class: 'muted' }, 'נאכל היום'),
         h('div', { class: 'big num', style: { color: 'var(--food)' } }, fmt.int(eaten.kcal), ' ', h('small', null, 'קק"ל')),
-        h('div', { class: 'empty', style: { padding: 0 } }, 'היעד היומי יחושב מהמשקל והפרופיל (משימה 6).'),
+        h('button', { class: 'btn ghost small', style: { alignSelf: 'flex-start' }, onClick: () => go('profile?back=nutrition') }, 'לחישוב יעד יומי'),
       ],
     h('div', { class: 'macros' }, MACROS.map((m) => {
       const t = targets?.[m.id];
