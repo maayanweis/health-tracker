@@ -5,6 +5,7 @@ import { iso, addDays, weekStart, longLabel, greeting, WEEKDAYS_SHORT } from '..
 import { GOALS } from '../goals.js';
 import { GOAL_KG } from '../energy.js';
 import { isDone, startPath, fillFromPattern } from '../plans.js';
+import { computeGoals } from '../goal-progress.js';
 
 export default async function home(root, { go }) {
   const today = iso();
@@ -12,6 +13,7 @@ export default async function home(root, { go }) {
   const we = addDays(ws, 6);
 
   await fillFromPattern(today);
+  const goalData = await computeGoals();
   const [targets, foodToday, workouts, runs, plans2, weights, activeWorkout] = await Promise.all([
     db.getSetting('targets'),
     db.between('foodLog', today, today),
@@ -34,7 +36,7 @@ export default async function home(root, { go }) {
     todayCard(plans2.filter((p) => p.date === today), workouts.filter((w) => w.date === today), runs.filter((r) => r.date === today), plans2.filter((p) => p.date === addDays(today, 1)), go),
     weekCard(ws, today, workouts, runs),
     weightCard(weights, go),
-    goalsCard(go),
+    goalsCard(go, goalData),
   );
 }
 
@@ -130,7 +132,7 @@ function weightCard(weights, go) {
     h('div', null,
       h('div', { class: 'muted' }, 'משקל'),
       h('div', { class: 'num', style: { fontSize: '22px', fontWeight: 700, color: 'var(--weight)' } }, fmt.kg(last.kg), ' ', h('small', { style: { fontSize: '13px' } }, 'ק"ג')),
-      h('div', { class: 'muted' }, `${delta >= 0 ? '+' : ''}${fmt.kg(delta)} מהשקילה הקודמת · יעד ${GOAL_KG}`)),
+      h('div', { class: 'muted' }, h('bdi', { dir: 'ltr' }, `${delta >= 0 ? '+' : ''}${fmt.kg(delta)}`), ` מהשקילה הקודמת · יעד ${GOAL_KG}`)),
     sparkline(weights.slice(-8).map((w) => w.kg)));
 }
 
@@ -143,12 +145,15 @@ function sparkline(values) {
   });
 }
 
-function goalsCard(go) {
-  const rows = GOALS.filter((g) => g.id !== 'weight').map((g) => h('div', { class: 'goal-row' },
-    h('div', { class: 'goal-line' },
-      h('span', { class: g.ltr ? 'ltr' : '' }, g.title),
-      h('span', { class: 'muted' }, g.start ? [h('span', { class: 'ltr' }, g.stages[g.start.stage]), ` · ${g.start.reps} חזרות`] : 'עוד אין נתונים')),
-    bar(g.start ? (g.start.stage + 1) / g.stages.length : 0, g.kind === 'run' ? 'run' : '', true)));
+function goalsCard(go, data) {
+  const rows = GOALS.filter((g) => g.id !== 'weight').map((g) => {
+    const d = data[g.id];
+    return h('button', { class: 'goal-row', onClick: () => go('goals') },
+      h('div', { class: 'goal-line' },
+        h('span', { class: g.ltr ? 'ltr' : '' }, g.title),
+        h('span', { class: 'muted', dir: g.ltr ? 'ltr' : null }, d.headline || 'עוד אין נתונים')),
+      bar(d.frac, g.kind === 'run' ? 'run' : '', true));
+  });
   return h('div', { class: 'card stack', style: { gap: '12px' } },
     h('div', { class: 'card-head' }, h('span', { class: 'muted' }, 'המטרות שלי'),
       h('a', { href: '#/goals', style: { fontSize: '12px' } }, 'הכול ›')),
