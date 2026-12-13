@@ -14,6 +14,7 @@ import runs from './screens/runs.js';
 import food from './screens/food.js';
 import weight from './screens/weight.js';
 import profile from './screens/profile.js';
+import weekPlan from './screens/week-plan.js';
 import { seedTemplates } from './templates.js';
 
 // nav: true = the pill bar is shown; tab = which pill is active.
@@ -32,6 +33,7 @@ const ROUTES = {
   food: { render: food, nav: false },
   weigh: { render: weight, nav: false },
   profile: { render: profile, nav: false },
+  'week-plan': { render: weekPlan, nav: false },
 };
 
 const TABS = [

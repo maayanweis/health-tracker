@@ -48,6 +48,9 @@ export default async function run(root, ctx) {
     D = blankDraft();
     await save(true);
   }
+  // From a planned run: preselect its type on a fresh draft.
+  const qt = ctx.query?.get('type');
+  if (!sub && qt && !D.type && !D.segments.length) { D.type = qt; await save(true); }
   root.append(editor(ctx.go));
 }
 

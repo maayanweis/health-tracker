@@ -4,18 +4,20 @@ import * as db from '../db.js';
 import { iso, addDays, weekStart, longLabel, greeting, WEEKDAYS_SHORT } from '../dates.js';
 import { GOALS } from '../goals.js';
 import { GOAL_KG } from '../energy.js';
+import { isDone, startPath, fillFromPattern } from '../plans.js';
 
 export default async function home(root, { go }) {
   const today = iso();
   const ws = weekStart(today);
   const we = addDays(ws, 6);
 
-  const [targets, foodToday, workouts, runs, plansToday, weights, activeWorkout] = await Promise.all([
+  await fillFromPattern(today);
+  const [targets, foodToday, workouts, runs, plans2, weights, activeWorkout] = await Promise.all([
     db.getSetting('targets'),
     db.between('foodLog', today, today),
     db.between('workouts', ws, we),
     db.between('runs', ws, we),
-    db.between('plans', today, today),
+    db.between('plans', today, addDays(today, 1)),
     db.all('weights'),
     db.getSetting('activeWorkout'),
   ]);
@@ -29,7 +31,7 @@ export default async function home(root, { go }) {
       h('div', { class: 'title ltr', style: { textAlign: 'right' } }, activeWorkout.title),
       h('button', { class: 'btn', onClick: () => go('workout/active') }, 'המשך אימון')) : '',
     caloriesCard(targets, foodToday, go),
-    todayCard(plansToday, workouts.filter((w) => w.date === today), go),
+    todayCard(plans2.filter((p) => p.date === today), workouts.filter((w) => w.date === today), runs.filter((r) => r.date === today), plans2.filter((p) => p.date === addDays(today, 1)), go),
     weekCard(ws, today, workouts, runs),
     weightCard(weights, go),
     goalsCard(go),
@@ -60,26 +62,38 @@ function caloriesCard(targets, items, go) {
       macro('חלבון', 'protein'), macro('פחמימות', 'carbs'), macro('שומן', 'fat')));
 }
 
-function todayCard(plans, doneToday, go) {
-  const plan = plans[0];
-  if (doneToday.length) {
-    return h('div', { class: 'card stack' },
-      h('div', { class: 'card-head' }, h('span', { class: 'muted' }, 'האימון של היום'), h('span', { class: 'ok-text', style: { fontSize: '12px' } }, 'בוצע')),
-      doneToday.map((w) => h('div', { class: 'title ltr', style: { textAlign: 'right' } }, w.title)));
-  }
-  if (!plan) {
+function todayCard(plans, doneToday, runsToday, tomorrow, go) {
+  const items = plans.map((p) => ({ p, done: isDone(p, doneToday, runsToday) }));
+  // Sessions done today that were not planned still count.
+  const extra = [
+    ...doneToday.filter((w) => !plans.some((p) => p.kind === 'strength' && (!p.templateId || p.templateId === w.templateId))).map((w) => w.title),
+    ...(plans.some((p) => p.kind === 'run') ? [] : runsToday.map((r) => `ריצה · ${r.typeLabel || ''}`)),
+  ];
+  const next = items.find((x) => !x.done);
+  const tomorrowLine = tomorrow.length
+    ? h('div', { class: 'muted', style: { fontSize: '13px' } }, 'מחר: ', tomorrow.map((p, i) => [i ? ' + ' : '', h('span', { class: p.kind === 'run' ? null : 'ltr' }, p.title)]))
+    : null;
+
+  if (!items.length && !extra.length) {
     return h('div', { class: 'card stack' },
       h('span', { class: 'muted' }, 'האימון של היום'),
       h('div', { class: 'empty' }, 'אין אימון מתוכנן להיום.'),
       h('div', { style: { display: 'flex', gap: '8px' } },
         h('button', { class: 'btn small', onClick: () => go('workout') }, 'אימון כוח'),
-        h('button', { class: 'btn ghost small', onClick: () => go('run') }, 'ריצה')));
+        h('button', { class: 'btn ghost small', onClick: () => go('run') }, 'ריצה')),
+      tomorrowLine);
   }
-  const isRun = plan.kind === 'run';
   return h('div', { class: 'card stack' },
-    h('div', { class: 'card-head' }, h('span', { class: 'muted' }, 'האימון של היום'), dot(isRun ? 'run' : 'strength')),
-    h('div', { class: 'title ltr', style: { textAlign: 'right' } }, plan.title),
-    h('button', { class: 'btn', onClick: () => go(isRun ? 'run' : `workout/${plan.templateId || ''}`) }, isRun ? 'רישום ריצה' : 'התחלת אימון'));
+    h('div', { class: 'card-head' }, h('span', { class: 'muted' }, 'האימון של היום'),
+      !next && h('span', { class: 'ok-text', style: { fontSize: '12px' } }, 'בוצע')),
+    items.map(({ p, done }) => h('div', { class: 'today-row' },
+      dot(p.kind === 'run' ? 'run' : 'strength'),
+      h('span', { class: `title ${p.kind === 'run' ? '' : 'ltr'}`, style: { flex: 1, textAlign: 'right', opacity: done ? 0.55 : 1 } }, p.title),
+      done ? h('span', { class: 'ok-text', style: { fontSize: '12px' } }, '✓') : p.note ? h('span', { class: 'muted', dir: 'ltr', style: { fontSize: '12px' } }, p.note) : null)),
+    extra.map((t) => h('div', { class: 'today-row' }, h('span', { class: 'ok-text' }, '✓'), h('span', { class: 'title ltr', style: { flex: 1, textAlign: 'right' } }, t))),
+    next && h('button', { class: 'btn', style: next.p.kind === 'run' ? { background: 'var(--run)' } : null, onClick: () => go(startPath(next.p)) },
+      next.p.kind === 'run' ? 'רישום ריצה' : 'התחלת אימון'),
+    tomorrowLine);
 }
 
 function weekCard(ws, today, workouts, runs) {

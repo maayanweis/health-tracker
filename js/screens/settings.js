@@ -7,7 +7,7 @@ const LABELS = {
   weights: 'שקילות', plans: 'אימונים מתוכננים', templates: 'תבניות אימון',
 };
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 export default async function settings(root, { go }) {
   const persisted = await db.isPersisted();

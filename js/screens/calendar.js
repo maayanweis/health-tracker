@@ -1,15 +1,20 @@
 // Calendar: month grid with a marker per session, plus the selected day's details.
-import { h, icon, dot, fmt } from '../ui.js';
+import { h, icon, dot, fmt, toast, openSheet } from '../ui.js';
 import * as db from '../db.js';
-import { iso, parse, longLabel, MONTHS, WEEKDAYS_SHORT } from '../dates.js';
+import { iso, addDays, parse, longLabel, MONTHS, WEEKDAYS_SHORT, WEEKDAYS } from '../dates.js';
+import { sessionOptions, isDone, startPath, addPlan, movePlan, shiftFrom, fillFromPattern } from '../plans.js';
 
 // Kept between renders so data changes don't jump back to today.
-const state = { month: null, selected: null };
+// moving = a plan waiting for its new day to be tapped.
+const state = { month: null, selected: null, moving: null };
+let goRef = null;
 
-export default async function calendar(root) {
+export default async function calendar(root, ctx) {
+  if (ctx?.go) goRef = ctx.go;
   const today = iso();
   state.month ??= today.slice(0, 7);
   state.selected ??= today;
+  await fillFromPattern(today);
 
   const [y, m] = state.month.split('-').map(Number);
   const first = `${state.month}-01`;
@@ -38,15 +43,27 @@ export default async function calendar(root) {
     const marks = [];
     if (workouts.some((w) => w.date === date)) marks.push(dot('strength'));
     if (runs.some((r) => r.date === date)) marks.push(dot('run'));
-    if (!marks.length) for (const p of plans.filter((p) => p.date === date)) marks.push(dot(`planned ${p.kind === 'run' ? 'run' : 'strength'}`));
-    const cls = ['cal-cell', date > today && 'future', date === today && 'today', date === state.selected && 'sel'].filter(Boolean).join(' ');
+    for (const p of plans.filter((p) => p.date === date && !isDone(p, workouts, runs))) {
+      if (marks.length < 3) marks.push(dot(`planned ${p.kind === 'run' ? 'run' : 'strength'}${date < today ? ' missed' : ''}`));
+    }
+    const cls = ['cal-cell', date > today && 'future', date === today && 'today', date === state.selected && 'sel', state.moving && 'target'].filter(Boolean).join(' ');
     cells.push(h('button', {
       class: cls,
       'aria-label': longLabel(date),
       'aria-pressed': date === state.selected ? 'true' : 'false',
-      onClick: () => { state.selected = date; rerender(); },
+      onClick: async () => {
+        if (state.moving) {
+          const p = state.moving; state.moving = null;
+          if (p.date !== date) { await movePlan(p, date); toast(`הועבר ל${longLabel(date)}`); }
+        }
+        state.selected = date; rerender();
+      },
     }, h('span', { class: 'num' }, d), h('span', { class: 'dots' }, marks)));
   }
+
+  const movingBar = state.moving && h('div', { class: 'card move-bar' },
+    h('span', null, 'בוחרים יום חדש ל', h('b', { class: 'ltr' }, state.moving.title)),
+    h('button', { class: 'btn ghost small', onClick: () => { state.moving = null; rerender(); } }, 'ביטול'));
 
   root.append(
     h('div', { class: 'page-head' },
@@ -54,18 +71,20 @@ export default async function calendar(root) {
       h('div', { style: { display: 'flex', gap: '8px' } },
         h('button', { class: 'icon-btn', 'aria-label': 'חודש קודם', onClick: () => shift(-1) }, icon('chevR', 18)),
         h('button', { class: 'icon-btn', 'aria-label': 'חודש הבא', onClick: () => shift(1) }, icon('chevL', 18)))),
+    movingBar || '',
     h('div', { class: 'card', style: { padding: '12px 10px' } },
       h('div', { class: 'cal-wd' }, WEEKDAYS_SHORT.map((w) => h('div', { class: 'muted' }, w))),
       h('div', { class: 'cal-grid' }, cells)),
     h('div', { class: 'legend' },
       h('span', null, dot('strength'), 'כוח'),
       h('span', null, dot('run'), 'ריצה'),
-      h('span', null, dot('planned'), 'מתוכנן')),
-    dayCard(state.selected, workouts, runs, plans, food),
+      h('span', null, dot('planned'), 'מתוכנן'),
+      h('a', { href: '#/week-plan', class: 'legend-link' }, 'השבוע הקבוע ›')),
+    dayCard(state.selected, today, workouts, runs, plans, food, rerender),
   );
 }
 
-function dayCard(date, workouts, runs, plans, food) {
+function dayCard(date, today, workouts, runs, plans, food, rerender) {
   const rows = [];
   for (const w of workouts.filter((x) => x.date === date)) {
     rows.push(row(dot('strength'), h('span', { class: 'ltr' }, w.title), w.durationSec ? fmt.dur(w.durationSec) : ''));
@@ -75,7 +94,11 @@ function dayCard(date, workouts, runs, plans, food) {
       row(dot('run'), `${r.typeLabel || 'ריצה'} · ${((r.distanceM || 0) / 1000).toFixed(1)} ק"מ`, r.durationSec ? fmt.dur(r.durationSec) : '')));
   }
   for (const p of plans.filter((x) => x.date === date)) {
-    rows.push(row(dot(`planned ${p.kind === 'run' ? 'run' : 'strength'}`), h('span', null, 'מתוכנן: ', h('span', { class: 'ltr' }, p.title)), ''));
+    const done = isDone(p, workouts, runs);
+    const status = done ? h('span', { class: 'ok-text' }, 'בוצע') : date < today ? h('span', { class: 'warn-text' }, 'לא בוצע') : '';
+    rows.push(h('button', { class: 'plan-row', onClick: () => planSheet(p, today, rerender) },
+      row(dot(`planned ${p.kind === 'run' ? 'run' : 'strength'}`),
+        h('span', null, h('span', { class: 'ltr' }, p.title), p.note ? h('small', { class: 'muted' }, ' · ', h('bdi', { dir: 'ltr' }, p.note)) : ''), status)));
   }
   const eaten = food.filter((x) => x.date === date);
   if (eaten.length) {
@@ -84,8 +107,45 @@ function dayCard(date, workouts, runs, plans, food) {
     rows.push(row(dot('food'), `תזונה · ${fmt.int(kcal)} קק"ל`, `${fmt.int(protein)} ג' חלבון`));
   }
   return h('div', { class: 'card stack' },
-    h('div', { style: { fontWeight: 500 } }, longLabel(date)),
-    rows.length ? rows : h('div', { class: 'empty' }, 'לא נרשם כלום ביום הזה.'));
+    h('div', { class: 'card-head', style: { alignItems: 'center' } },
+      h('span', { style: { fontWeight: 500 } }, longLabel(date)),
+      h('button', {
+        class: 'btn small', 'aria-label': `תכנון אימון ל${longLabel(date)}`,
+        onClick: () => pickSession(`תכנון ל${longLabel(date)}`, async (s, note) => { await addPlan(date, s, note); toast('נוסף ללוח'); }),
+      }, '+ תכנון')),
+    rows.length ? rows : h('div', { class: 'empty' }, date >= today ? 'אין כלום מתוכנן.' : 'לא נרשם כלום ביום הזה.'));
+}
+
+/** Actions for a planned session: start, move, push everything a day, delete. */
+function planSheet(p, today, rerender) {
+  const item = (ic, title, sub, fn, color) => h('button', { class: 'sheet-item', onClick: () => { close(); fn(); } },
+    h('span', { class: 'ic', style: { color } }, icon(ic, 20)), h('span', { class: 'txt' }, title, sub && h('small', null, sub)));
+  const tomorrowOf = addDays(p.date, 1);
+  const close = openSheet(p.title, h('div', null,
+    p.date <= today && item(p.kind === 'run' ? 'run' : 'dumbbell', p.kind === 'run' ? 'רישום הריצה' : 'התחלת האימון', null, () => goRef?.(startPath(p)), p.kind === 'run' ? 'var(--run)' : 'var(--lime)'),
+    item('calendar', 'העברה ליום אחר', 'אחר כך לוחצים על היום בלוח', () => {
+      state.moving = p; state.selected = p.date; state.month = p.date.slice(0, 7); rerender();
+    }),
+    item('chevL', `העברה למחר (${WEEKDAYS[parse(tomorrowOf).getDay()]})`, null, async () => { await movePlan(p, tomorrowOf); toast('הועבר למחר'); }),
+    item('swap', 'לדחות ביום את זה ואת שאר השבוע', 'כל מה שמתוכנן ב-7 הימים מכאן זז ביום', async () => {
+      const n = await shiftFrom(p, 1); toast(n === 1 ? 'אימון אחד זז ביום' : `${n} אימונים זזו ביום`);
+    }),
+    item('close', 'מחיקה', null, async () => { await db.del('plans', p.id); toast('נמחק'); }, 'var(--weight)'),
+  ));
+}
+
+/** Choose a session (strength template or run type) and an optional note. */
+export async function pickSession(title, onPick, { withNote = true } = {}) {
+  const opts = await sessionOptions();
+  const note = h('input', { class: 'field', placeholder: 'הערה (לא חובה), למשל 6×800', 'aria-label': 'הערה', style: { width: '100%', background: 'var(--bg)' } });
+  const btn = (s) => h('button', {
+    class: `chip ${s.kind === 'run' ? '' : 'strength'}`, dir: s.kind === 'run' ? null : 'ltr',
+    onClick: async () => { close(); await onPick(s, note.value.trim()); },
+  }, s.kind === 'run' ? s.title.replace('ריצה · ', '') : s.title);
+  const close = openSheet(title, h('div', { class: 'stack' },
+    h('div', { class: 'muted' }, 'כוח'), h('div', { class: 'chips' }, opts.filter((o) => o.kind === 'strength').map(btn)),
+    h('div', { class: 'muted' }, 'ריצה'), h('div', { class: 'chips' }, opts.filter((o) => o.kind === 'run').map(btn)),
+    withNote && note));
 }
 
 function row(marker, text, side) {
