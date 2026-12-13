@@ -9,6 +9,8 @@ import settings from './screens/settings.js';
 import soon from './screens/soon.js';
 import workout from './screens/workout.js';
 import exercise from './screens/exercise.js';
+import run from './screens/run.js';
+import runs from './screens/runs.js';
 import { seedTemplates } from './templates.js';
 
 // nav: true = the pill bar is shown; tab = which pill is active.
@@ -22,7 +24,8 @@ const ROUTES = {
   // #/workout = choose a template (bar shown); #/workout/active = live session (bar hidden)
   workout: { render: workout, nav: (params) => !params[0] },
   exercise: { render: exercise, nav: false },
-  run: { render: soon('ריצה', 'משימה 4'), nav: false },
+  run: { render: run, nav: false },
+  runs: { render: runs, nav: false },
   food: { render: soon('הוספת מזון', 'משימה 5'), nav: false },
   weigh: { render: soon('שקילה', 'משימה 6'), nav: false },
 };
@@ -46,6 +49,7 @@ function parseHash() {
 export function go(path) { location.hash = '#/' + path; }
 
 let renderSeq = 0;
+let lastPath = null;
 async function render() {
   const seq = ++renderSeq;
   const { name, params, query } = parseHash();
@@ -63,6 +67,9 @@ async function render() {
   }
   if (seq !== renderSeq) return; // a newer navigation already started
   view.replaceChildren(frag);
+  // New screen -> start at the top; a redraw of the same screen keeps the scroll.
+  const path = location.hash.split('?')[0];
+  if (path !== lastPath) { window.scrollTo(0, 0); lastPath = path; }
 }
 
 function renderNav(active) {

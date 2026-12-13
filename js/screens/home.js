@@ -96,7 +96,7 @@ function weekCard(ws, today, workouts, runs) {
   return h('div', { class: 'card' },
     h('div', { class: 'card-head', style: { marginBottom: '10px' } },
       h('span', { class: 'muted' }, 'השבוע'),
-      h('span', { class: 'muted' }, `${workouts.length} כוח · ${km.toFixed(1)} ק"מ`)),
+      h('a', { href: '#/runs', class: 'muted', style: { color: 'var(--muted)' } }, `${workouts.length} כוח · ${km.toFixed(1)} ק"מ ›`)),
     h('div', { class: 'week' }, days));
 }
 

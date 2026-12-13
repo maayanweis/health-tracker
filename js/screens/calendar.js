@@ -71,7 +71,8 @@ function dayCard(date, workouts, runs, plans, food) {
     rows.push(row(dot('strength'), h('span', { class: 'ltr' }, w.title), w.durationSec ? fmt.dur(w.durationSec) : ''));
   }
   for (const r of runs.filter((x) => x.date === date)) {
-    rows.push(row(dot('run'), `${r.typeLabel || 'ריצה'} · ${((r.distanceM || 0) / 1000).toFixed(1)} ק"מ`, r.durationSec ? fmt.dur(r.durationSec) : ''));
+    rows.push(h('a', { href: `#/run/${r.id}`, style: { color: 'var(--text)' } },
+      row(dot('run'), `${r.typeLabel || 'ריצה'} · ${((r.distanceM || 0) / 1000).toFixed(1)} ק"מ`, r.durationSec ? fmt.dur(r.durationSec) : '')));
   }
   for (const p of plans.filter((x) => x.date === date)) {
     rows.push(row(dot(`planned ${p.kind === 'run' ? 'run' : 'strength'}`), h('span', null, 'מתוכנן: ', h('span', { class: 'ltr' }, p.title)), ''));
