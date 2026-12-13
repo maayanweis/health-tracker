@@ -1,7 +1,7 @@
 // Home: today at a glance — calories left, today's session, the week, weight, goals.
 import { h, icon, bar, dot, fmt } from '../ui.js';
 import * as db from '../db.js';
-import { iso, addDays, weekStart, longLabel, greeting, WEEKDAYS_SHORT } from '../dates.js';
+import { iso, addDays, parse, weekStart, longLabel, greeting, WEEKDAYS_SHORT } from '../dates.js';
 import { GOALS } from '../goals.js';
 import { GOAL_KG } from '../energy.js';
 import { isDone, startPath, fillFromPattern } from '../plans.js';
@@ -14,15 +14,29 @@ export default async function home(root, { go }) {
 
   await fillFromPattern(today);
   const goalData = await computeGoals();
-  const [targets, foodToday, workouts, runs, plans2, weights, activeWorkout] = await Promise.all([
+  const [targets, foodToday, workouts, runs, weekPlans, weights, activeWorkout, profile, pattern, setupDone] = await Promise.all([
     db.getSetting('targets'),
     db.between('foodLog', today, today),
     db.between('workouts', ws, we),
     db.between('runs', ws, we),
-    db.between('plans', today, addDays(today, 1)),
+    db.between('plans', ws, addDays(we, 1)),
     db.all('weights'),
     db.getSetting('activeWorkout'),
+    db.getSetting('profile'),
+    db.getSetting('weekPattern'),
+    db.getSetting('setupDone'),
   ]);
+  const plans2 = weekPlans.filter((p) => p.date >= today && p.date <= addDays(today, 1));
+  weights.sort((a, b) => a.date.localeCompare(b.date));
+
+  // First steps: until profile, fixed week and a first weigh-in exist.
+  const steps = [
+    { done: !!profile, label: 'פרופיל', sub: 'גובה, גיל ורמת פעילות, בשביל היעד הקלורי', path: 'profile?back=home' },
+    { done: weights.length > 0, label: 'שקילה ראשונה', sub: 'נקודת ההתחלה לדרך ל-75', path: 'weigh' },
+    { done: !!pattern && Object.values(pattern).some((l) => l?.length), label: 'השבוע הקבוע', sub: 'אילו אימונים בכל יום', path: 'week-plan' },
+  ];
+  const showSetup = !setupDone && steps.some((x) => !x.done);
+  if (!showSetup && !setupDone && steps.every((x) => x.done)) db.setSetting('setupDone', true, { silent: true });
 
   root.append(
     h('div', { class: 'page-head' },
@@ -32,12 +46,23 @@ export default async function home(root, { go }) {
       h('div', { class: 'muted' }, 'אימון בתהליך'),
       h('div', { class: 'title ltr', style: { textAlign: 'right' } }, activeWorkout.title),
       h('button', { class: 'btn', onClick: () => go('workout/active') }, 'המשך אימון')) : '',
-    caloriesCard(targets, foodToday, go),
+    showSetup ? setupCard(steps, go) : '',
+    targets || !showSetup ? caloriesCard(targets, foodToday, go) : '',
     todayCard(plans2.filter((p) => p.date === today), workouts.filter((w) => w.date === today), runs.filter((r) => r.date === today), plans2.filter((p) => p.date === addDays(today, 1)), go),
-    weekCard(ws, today, workouts, runs),
-    weightCard(weights, go),
+    weekCard(ws, today, workouts, runs, weekPlans.filter((p) => p.date <= we), go),
+    weights.length || !showSetup ? weightCard(weights, today, go) : '',
     goalsCard(go, goalData),
   );
+}
+
+function setupCard(steps, go) {
+  const left = steps.filter((x) => !x.done).length;
+  return h('div', { class: 'card stack', style: { border: '1px solid var(--lime)' } },
+    h('div', { class: 'card-head' }, h('span', { style: { fontWeight: 500 } }, 'להתחלה'), h('span', { class: 'muted' }, `עוד ${left} מתוך ${steps.length}`)),
+    steps.map((x) => h('button', { class: `setup-row ${x.done ? 'done' : ''}`, disabled: x.done, onClick: () => go(x.path) },
+      h('span', { class: 'chk' + (x.done ? ' on' : '') }, x.done ? icon('check', 16) : null),
+      h('span', { class: 'txt' }, x.label, h('small', null, x.sub)),
+      x.done ? null : icon('chevL', 18))));
 }
 
 function caloriesCard(targets, items, go) {
@@ -56,9 +81,15 @@ function caloriesCard(targets, items, go) {
     h('div', { class: 'num', style: { fontSize: '14px', fontWeight: 500, margin: '2px 0 5px' } }, `${fmt.int(eaten[key])}/${fmt.int(targets[key])} ג'`),
     bar(eaten[key] / targets[key], 'food', true));
 
+  const over = eaten.kcal > targets.kcal;
+  const proteinLeft = Math.max(0, targets.protein - eaten.protein);
   return h('div', { class: 'card' },
-    h('div', { class: 'card-head' }, h('span', { class: 'muted' }, 'חסר להיום'), h('span', { class: 'muted num' }, `${fmt.int(eaten.kcal)} / ${fmt.int(targets.kcal)}`)),
-    h('div', { class: 'big num', style: { margin: '4px 0 10px' } }, fmt.int(left), ' ', h('small', null, 'קק"ל')),
+    h('div', { class: 'card-head' },
+      h('a', { href: '#/nutrition', class: 'muted', style: { color: 'var(--muted)' } }, over ? 'עברת את היעד ›' : 'חסר להיום ›'),
+      h('button', { class: 'btn small', style: { background: 'var(--food)' }, onClick: () => go('food') }, '+ מזון')),
+    h('div', { style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px', margin: '4px 0 10px' } },
+      h('div', { class: 'big num' }, fmt.int(over ? eaten.kcal - targets.kcal : left), ' ', h('small', null, over ? 'קק"ל מעל' : 'קק"ל')),
+      h('span', { class: 'muted num', style: { fontSize: '13px' } }, proteinLeft ? `עוד ${fmt.int(proteinLeft)} ג׳ חלבון` : h('span', { class: 'ok-text' }, 'החלבון הושלם'))),
     bar(eaten.kcal / targets.kcal, 'food'),
     h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: '12px', marginTop: '14px' } },
       macro('חלבון', 'protein'), macro('פחמימות', 'carbs'), macro('שומן', 'fat')));
@@ -98,27 +129,34 @@ function todayCard(plans, doneToday, runsToday, tomorrow, go) {
     tomorrowLine);
 }
 
-function weekCard(ws, today, workouts, runs) {
+function weekCard(ws, today, workouts, runs, plans, go) {
   const days = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i);
     const hasW = workouts.some((w) => w.date === d);
     const hasR = runs.some((r) => r.date === d);
     const marks = [hasW && dot('strength'), hasR && dot('run')].filter(Boolean);
-    days.push(h('div', { class: d === today ? 'today' : '' },
+    // Upcoming (or missed) planned sessions show as dashed rings.
+    for (const p of plans.filter((p) => p.date === d && !isDone(p, workouts, runs))) {
+      if (marks.length < 2) marks.push(dot(`planned ${p.kind === 'run' ? 'run' : 'strength'}${d < today ? ' missed' : ''}`));
+    }
+    days.push(h('button', { class: `wk-day ${d === today ? 'today' : ''}`, 'aria-label': longLabel(d), onClick: () => go(`calendar?d=${d}`) },
       WEEKDAYS_SHORT[i],
       h('div', { style: { display: 'flex', gap: '3px', height: '12px' } }, marks.length ? marks : dot('none'))));
   }
   const km = runs.reduce((s, r) => s + (r.distanceM || 0), 0) / 1000;
+  const plannedS = plans.filter((p) => p.kind === 'strength').length;
+  const plannedR = plans.filter((p) => p.kind === 'run').length;
+  const of = (n, m) => (m > n ? `${n}/${m}` : String(n));
   return h('div', { class: 'card' },
     h('div', { class: 'card-head', style: { marginBottom: '10px' } },
       h('span', { class: 'muted' }, 'השבוע'),
-      h('a', { href: '#/runs', class: 'muted', style: { color: 'var(--muted)' } }, `${workouts.length} כוח · ${km.toFixed(1)} ק"מ ›`)),
+      h('a', { href: '#/runs', class: 'muted', style: { color: 'var(--muted)' } },
+        h('bdi', null, of(workouts.length, plannedS)), ' כוח · ', h('bdi', null, of(runs.length, plannedR)), ' ריצות · ', `${km.toFixed(1)} ק"מ ›`)),
     h('div', { class: 'week' }, days));
 }
 
-function weightCard(weights, go) {
-  weights.sort((a, b) => a.date.localeCompare(b.date));
+function weightCard(weights, today, go) {
   const last = weights.at(-1);
   if (!last) {
     return h('div', { class: 'card stack' },
@@ -132,7 +170,8 @@ function weightCard(weights, go) {
     h('div', null,
       h('div', { class: 'muted' }, 'משקל'),
       h('div', { class: 'num', style: { fontSize: '22px', fontWeight: 700, color: 'var(--weight)' } }, fmt.kg(last.kg), ' ', h('small', { style: { fontSize: '13px' } }, 'ק"ג')),
-      h('div', { class: 'muted' }, h('bdi', { dir: 'ltr' }, `${delta >= 0 ? '+' : ''}${fmt.kg(delta)}`), ` מהשקילה הקודמת · יעד ${GOAL_KG}`)),
+      h('div', { class: 'muted' }, h('bdi', { dir: 'ltr' }, `${delta >= 0 ? '+' : ''}${fmt.kg(delta)}`), ` מהשקילה הקודמת · יעד ${GOAL_KG}`),
+      (parse(today) - parse(last.date)) / 86400000 >= 7 ? h('div', { style: { color: 'var(--weight)', fontSize: '13px', marginTop: '4px' } }, 'הגיע הזמן לשקילה השבועית') : null),
     sparkline(weights.slice(-8).map((w) => w.kg)));
 }
 

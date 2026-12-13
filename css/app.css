@@ -326,3 +326,13 @@ button.goal-row { width: 100%; border: 0; background: none; color: var(--text); 
 }
 .stage.done { background: var(--lime); color: var(--bg); font-weight: 500; }
 .stage.cur { background: none; color: var(--lime); box-shadow: inset 0 0 0 1.5px var(--lime); font-weight: 700; }
+
+/* ---------- home polish ---------- */
+.wk-day { border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; }
+.wk-day.today { color: var(--lime); font-weight: 700; }
+.wk-day:active { background: var(--card-2); }
+.setup-row { width: 100%; border: 0; background: none; color: var(--text); font: inherit; text-align: start; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0; }
+.setup-row .txt { flex: 1; display: flex; flex-direction: column; font-size: 15px; }
+.setup-row .txt small { color: var(--muted); font-size: 12px; }
+.setup-row.done .txt { color: var(--muted); text-decoration: line-through; }
+.setup-row .chk { pointer-events: none; }

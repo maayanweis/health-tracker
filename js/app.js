@@ -114,6 +114,13 @@ async function start() {
   await seedTemplates();
   db.persist().catch(() => {}); // best effort; status is shown in settings
   window.addEventListener('hashchange', render);
+  // Open past midnight (or back after a while): redraw so "today" is today.
+  let day = new Date().toDateString();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const now = new Date().toDateString();
+    if (now !== day && !document.querySelector('.sheet')) { day = now; render(); }
+  });
   db.onChange(() => { if (!document.querySelector('.sheet')) render(); });
   await render();
 

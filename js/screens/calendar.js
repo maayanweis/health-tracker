@@ -12,6 +12,8 @@ let goRef = null;
 export default async function calendar(root, ctx) {
   if (ctx?.go) goRef = ctx.go;
   const today = iso();
+  const want = ctx?.query?.get('d');
+  if (want && /^\d{4}-\d{2}-\d{2}$/.test(want)) { state.selected = want; state.month = want.slice(0, 7); history.replaceState(null, '', '#/calendar'); }
   state.month ??= today.slice(0, 7);
   state.selected ??= today;
   await fillFromPattern(today);
