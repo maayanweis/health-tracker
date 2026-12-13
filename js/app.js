@@ -16,6 +16,7 @@ import weight from './screens/weight.js';
 import profile from './screens/profile.js';
 import weekPlan from './screens/week-plan.js';
 import { seedTemplates } from './templates.js';
+import { initSwipe, slideIn } from './swipe.js';
 
 // nav: true = the pill bar is shown; tab = which pill is active.
 const ROUTES = {
@@ -44,6 +45,10 @@ const TABS = [
   { id: 'goals', label: 'מטרות', icon: 'target' },
 ];
 
+// The main tabs in bar order (right to left on screen); swiping moves along this list.
+const TAB_ORDER = TABS.map((t) => t.id).filter((id) => id !== 'plus');
+const tabIndex = (name) => (ROUTES[name]?.tab === name ? TAB_ORDER.indexOf(name) : -1);
+
 /** "#/run/import?x=1" -> { name: 'run', params: ['import'], query } */
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -56,6 +61,7 @@ export function go(path) { location.hash = '#/' + path; }
 
 let renderSeq = 0;
 let lastPath = null;
+let shownTab = -1; // tab index of the screen on display (-1 = not a main tab)
 async function render() {
   const seq = ++renderSeq;
   const { name, params, query } = parseHash();
@@ -73,6 +79,11 @@ async function render() {
   }
   if (seq !== renderSeq) return; // a newer navigation already started
   view.replaceChildren(frag);
+  // Tab to tab: slide the new screen in from the side it lives on.
+  const idx = params.length ? -1 : tabIndex(name);
+  const dir = idx >= 0 && shownTab >= 0 && idx !== shownTab ? Math.sign(idx - shownTab) : 0;
+  shownTab = idx;
+  slideIn(view, dir);
   // New screen -> start at the top; a redraw of the same screen keeps the scroll.
   const path = location.hash.split('?')[0];
   if (path !== lastPath) { window.scrollTo(0, 0); lastPath = path; }
@@ -114,6 +125,11 @@ async function start() {
   await seedTemplates();
   db.persist().catch(() => {}); // best effort; status is shown in settings
   window.addEventListener('hashchange', render);
+  initSwipe(document.getElementById('view'), {
+    canSwipe: () => shownTab >= 0,
+    hasNeighbor: (dir) => TAB_ORDER[shownTab + dir] !== undefined,
+    commit: (dir) => go(TAB_ORDER[shownTab + dir]),
+  });
   // Open past midnight (or back after a while): redraw so "today" is today.
   let day = new Date().toDateString();
   document.addEventListener('visibilitychange', () => {

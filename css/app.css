@@ -40,6 +40,7 @@ body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
   min-height: 100dvh;
+  overflow-x: clip; /* the screen slides sideways on swipe */
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -58,6 +59,7 @@ a { color: var(--lime); text-decoration: none; }
   flex-direction: column;
   gap: 12px;
   outline: none;
+  touch-action: pan-y pinch-zoom; /* sideways drags are ours: swipe between tabs */
 }
 body.no-nav #view { padding-bottom: calc(32px + var(--safe-b)); }
 body.no-nav #nav { display: none; }
