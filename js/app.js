@@ -141,7 +141,23 @@ async function start() {
   await render();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW registration failed', e));
+    // A new version takes over -> reload once so it shows right away (not on the
+    // very first install, and not in the middle of filling something in).
+    let hadController = !!navigator.serviceWorker.controller;
+    let reloadPending = false;
+    const busy = () => document.querySelector('.sheet') || document.activeElement?.matches('input, textarea, select');
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) { hadController = true; return; }
+      if (busy()) reloadPending = true; else location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // Phones keep the app open for days: look for a new version on every return.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (reloadPending) { location.reload(); return; }
+        reg.update().catch(() => {});
+      });
+    }).catch((e) => console.warn('SW registration failed', e));
   }
 }
 

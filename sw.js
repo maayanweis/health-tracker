@@ -1,6 +1,6 @@
 // Service worker: keeps the app working with no connection.
 // Bump VERSION whenever any file below changes so phones pick up the new copy.
-const VERSION = 'v0.11.0';
+const VERSION = 'v0.11.1';
 const CACHE = `health-tracker-${VERSION}`;
 
 const SHELL = [
@@ -45,8 +45,9 @@ const SHELL = [
   'js/screens/soon.js',
 ];
 
+// cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
