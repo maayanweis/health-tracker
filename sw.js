@@ -1,0 +1,49 @@
+// Service worker: keeps the app working with no connection.
+// Bump VERSION whenever any file below changes so phones pick up the new copy.
+const VERSION = 'v0.2.0';
+const CACHE = `health-tracker-${VERSION}`;
+
+const SHELL = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/app.css',
+  'fonts/rubik-hebrew.woff2',
+  'fonts/rubik-latin.woff2',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/icon-180.png',
+  'js/app.js',
+  'js/ui.js',
+  'js/db.js',
+  'js/dates.js',
+  'js/goals.js',
+  'js/screens/home.js',
+  'js/screens/calendar.js',
+  'js/screens/nutrition.js',
+  'js/screens/goals.js',
+  'js/screens/settings.js',
+  'js/screens/soon.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('health-tracker-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// App files: cache first. Anything else (food search, Google Drive): network only.
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request)),
+  );
+});
