@@ -3,7 +3,7 @@ import { h, icon } from '../ui.js';
 import * as db from '../db.js';
 import { longLabel } from '../dates.js';
 import { DEFAULT_TEMPLATES, flatten } from '../templates.js';
-import { MEASURES, setText, historyOf, bestSet, sessionValue, volume } from '../strength.js';
+import { MEASURES, setText, historyOf, bestSet, sessionValue, volume, chartLabelFor } from '../strength.js';
 import { lineChart } from '../chart.js';
 
 export default async function exercise(root, { params }) {
@@ -24,6 +24,7 @@ export default async function exercise(root, { params }) {
   const name = def?.name || fromHist?.name || id;
   const measure = def?.measure || fromHist?.measure || 'reps';
   const m = MEASURES[measure];
+  const chartLabel = chartLabelFor(def || { measure });
 
   root.append(h('div', { class: 'page-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'חזרה', onClick: () => history.back() }, icon('chevR', 20)),
@@ -38,8 +39,8 @@ export default async function exercise(root, { params }) {
   const points = [...hist].reverse().map((s) => ({ date: s.date, value: sessionValue(measure, s.sets) }));
   root.append(
     h('div', { class: 'card stack' },
-      h('div', { class: 'card-head' }, h('span', { class: 'muted' }, m.chartLabel), h('span', { class: 'muted' }, `שיא: ${setText(measure, best)}`)),
-      lineChart(points, { label: m.chartLabel })),
+      h('div', { class: 'card-head' }, h('span', { class: 'muted' }, chartLabel), h('span', { class: 'muted' }, `שיא: ${setText(measure, best)}`)),
+      lineChart(points, { label: chartLabel })),
   );
 
   if (measure === 'weightReps' && hist.some((s) => volume(s.sets) > 0)) {

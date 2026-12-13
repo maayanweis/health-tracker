@@ -9,7 +9,7 @@ import { h, icon, openSheet, toast, fmt } from '../ui.js';
 import * as db from '../db.js';
 import { iso, addDays, parse } from '../dates.js';
 import { getTemplates, flatten } from '../templates.js';
-import { MEASURES, setText, improvement, historyOf, bestSet, score } from '../strength.js';
+import { MEASURES, setText, improvement, historyOf, bestSet, score, labelsFor } from '../strength.js';
 
 const ACTIVE = 'activeWorkout';
 const HEB = ['א', 'ב', 'ג', 'ד'];
@@ -203,6 +203,7 @@ function warmupCard() {
 function exerciseView(exercise, label, block, lastInGroup) {
   const e = eff(exercise);
   const m = MEASURES[e.measure];
+  const labels = labelsFor(e);
   const hist = HIST[e.id] || [];
   const prev = hist[0]?.sets || [];
   const best = bestSet(e.measure, hist);
@@ -228,7 +229,7 @@ function exerciseView(exercise, label, block, lastInGroup) {
     const inputs = m.fields.map((f, fi) => h('input', {
       class: `inp num ${isCurrent ? 'current' : ''}`,
       type: 'number', inputmode: f === 'w' ? 'decimal' : 'numeric', step: f === 'w' ? '0.5' : '1', min: '0',
-      'aria-label': `סט ${i + 1}, ${m.labels[fi]}`,
+      'aria-label': `סט ${i + 1}, ${labels[fi]}`,
       value: set[f] ?? '',
       placeholder: sug[f] ?? '',
       onInput: (ev) => { set[f] = ev.target.value === '' ? null : Number(ev.target.value); save(); },
@@ -239,7 +240,7 @@ function exerciseView(exercise, label, block, lastInGroup) {
       const earlier = sets.slice(0, i).filter((x) => x.done);
       const bar = Math.max(best ? score(e.measure, best) : -1, ...earlier.map((x) => score(e.measure, x)));
       if (best && score(e.measure, set) > bar) badge = 'שיא!';
-      else badge = improvement(e.measure, set, prev[i] || prev.at(-1));
+      else badge = improvement(e.measure, set, prev[i] || prev.at(-1), e.unit);
     }
     return h('div', { class: 'set-row', style: { '--cols': cols } },
       h('span', { class: 'muted num' }, i + 1),
@@ -256,7 +257,7 @@ function exerciseView(exercise, label, block, lastInGroup) {
     head,
     e.note && h('div', { style: { fontSize: '13px', color: 'var(--text-2)' } }, e.note),
     h('div', { class: 'set-row muted', style: { '--cols': cols, minHeight: '18px', fontSize: '11px' } },
-      h('span', null, 'סט'), h('span', null, 'פעם קודמת'), m.labels.map((l) => h('span', { style: { textAlign: 'center' } }, l)), h('span')),
+      h('span', null, 'סט'), h('span', null, 'פעם קודמת'), labels.map((l) => h('span', { style: { textAlign: 'center' } }, l)), h('span')),
     rows,
     h('div', { style: { display: 'flex', gap: '8px' } },
       h('button', { class: 'btn ghost small', onClick: () => { sets.push({}); save(); rerender(); } }, '+ סט'),

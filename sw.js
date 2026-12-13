@@ -1,6 +1,6 @@
 // Service worker: keeps the app working with no connection.
 // Bump VERSION whenever any file below changes so phones pick up the new copy.
-const VERSION = 'v0.3.0';
+const VERSION = 'v0.3.1';
 const CACHE = `health-tracker-${VERSION}`;
 
 const SHELL = [

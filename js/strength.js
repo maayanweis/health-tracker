@@ -7,6 +7,19 @@ export const MEASURES = {
   hold: { fields: ['s'], labels: ['שניות'], primary: 's', chartLabel: 'החזקה מקסימלית (שניות)' },
 };
 
+const UNIT_LABEL = { in: 'אינץ\'', cm: 'ס"מ' };
+
+/** Column labels for an exercise, honouring a heightReps unit. */
+export function labelsFor(e) {
+  const m = MEASURES[e.measure];
+  return e.measure === 'heightReps' ? [UNIT_LABEL[e.unit || 'cm'], 'חזרות'] : m.labels;
+}
+
+/** Chart title for an exercise. */
+export function chartLabelFor(e) {
+  return e.measure === 'heightReps' ? `גובה מקסימלי (${UNIT_LABEL[e.unit || 'cm']})` : MEASURES[e.measure].chartLabel;
+}
+
 /** Short text for a logged set, e.g. "12 × 9", "9", "20 שנ'". */
 export function setText(measure, set) {
   if (!set) return '';
@@ -17,12 +30,12 @@ export function setText(measure, set) {
 }
 
 /** Compare two sets of the same measure: how much better is `a` than `b`? */
-export function improvement(measure, a, b) {
+export function improvement(measure, a, b, unit = 'cm') {
   if (!a || !b) return null;
   if (measure === 'hold') return diff(a.s, b.s, ' שנ\'');
   if (measure === 'reps') return diff(a.r, b.r, '');
   const dw = num(a.w) - num(b.w);
-  if (dw > 0) return `+${round(dw)} ${measure === 'heightReps' ? 'ס"מ' : 'ק"ג'}`;
+  if (dw > 0) return `+${round(dw)} ${measure === 'heightReps' ? UNIT_LABEL[unit] : 'ק"ג'}`;
   if (dw < 0) return null;
   return diff(a.r, b.r, '');
 }

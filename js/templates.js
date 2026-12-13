@@ -9,7 +9,8 @@
 //   reps     target text shown under the name ('' = as many as possible)
 //   perLeg   reps are counted per leg (one number for both legs)
 //   slow     slow-eccentric exercise: cut to 2 sets when a run is planned tomorrow
-//   weight   starting weight (kg) or height (cm) before there is any history
+//   weight   starting weight (kg) or height before there is any history
+//   unit     heightReps only: 'in' (inches) instead of the default cm
 //   alt      alternative exercise, same fields; swapping keeps separate history
 //   goal     goal id this exercise feeds (see goals.js)
 //
@@ -18,7 +19,7 @@
 
 import * as db from './db.js';
 
-export const TEMPLATES_VERSION = 1;
+export const TEMPLATES_VERSION = 2;
 
 const ex = (id, name, o = {}) => ({ id, name, measure: 'reps', sets: [3, 3], reps: '', note: '', ...o });
 
@@ -80,7 +81,7 @@ export const DEFAULT_TEMPLATES = [
         name: 'A · כוח מתפרץ',
         restSec: 120,
         groups: [
-          [ex('box-jump', 'Box Jump', { measure: 'heightReps', sets: [3, 4], reps: '3-5', weight: 61, goal: 'dunk', note: 'קופסה 24 אינץ\'. קפיצה מקסימלית עם תנופת ידיים, נחיתה בכפיפת ברכיים, ירידה בצעד' })],
+          [ex('box-jump', 'Box Jump', { measure: 'heightReps', unit: 'in', sets: [3, 4], reps: '3-5', weight: 24, goal: 'dunk', note: 'קפיצה מקסימלית עם תנופת ידיים, נחיתה בכפיפת ברכיים, ירידה בצעד' })],
           [ex('explosive-bss', 'Explosive Bulgarian Split Squat', { measure: 'weightReps', sets: [3, 3], reps: '5', perLeg: true, note: 'עלייה מהירה, נחיתה רכה. להקשות: עצירה של 2 שניות בתחתית' })],
         ],
       },
@@ -160,6 +161,14 @@ export async function seedTemplates() {
   const existing = new Set((await db.all('templates')).map((t) => t.id));
   for (const t of DEFAULT_TEMPLATES) {
     if (!existing.has(t.id)) await db.put('templates', structuredClone(t), { silent: true });
+  }
+  // v2: Box Jump is measured in inches (the gym's boxes are marked in inches).
+  if (seeded < 2 && existing.has('legs-gym')) {
+    const t = await db.get('templates', 'legs-gym');
+    for (const b of t.blocks) for (const g of b.groups) for (const e of g) {
+      if (e.id === 'box-jump') { e.unit = 'in'; e.weight = 24; e.note = e.note.replace(/^קופסה 24 אינץ'\. /, ''); }
+    }
+    await db.put('templates', t, { silent: true });
   }
   await db.setSetting('templatesVersion', TEMPLATES_VERSION, { silent: true });
 }
