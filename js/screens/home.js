@@ -9,21 +9,26 @@ export default async function home(root, { go }) {
   const ws = weekStart(today);
   const we = addDays(ws, 6);
 
-  const [targets, foodToday, workouts, runs, plansToday, weights] = await Promise.all([
+  const [targets, foodToday, workouts, runs, plansToday, weights, activeWorkout] = await Promise.all([
     db.getSetting('targets'),
     db.between('foodLog', today, today),
     db.between('workouts', ws, we),
     db.between('runs', ws, we),
     db.between('plans', today, today),
     db.all('weights'),
+    db.getSetting('activeWorkout'),
   ]);
 
   root.append(
     h('div', { class: 'page-head' },
       h('div', null, h('div', { class: 'sub' }, longLabel(today)), h('h1', null, greeting())),
       h('button', { class: 'icon-btn', 'aria-label': 'הגדרות', onClick: () => go('settings') }, icon('settings', 20))),
+    activeWorkout && h('div', { class: 'card stack', style: { border: '1px solid var(--lime)' } },
+      h('div', { class: 'muted' }, 'אימון בתהליך'),
+      h('div', { class: 'title ltr', style: { textAlign: 'right' } }, activeWorkout.title),
+      h('button', { class: 'btn', onClick: () => go('workout/active') }, 'המשך אימון')),
     caloriesCard(targets, foodToday, go),
-    todayCard(plansToday, go),
+    todayCard(plansToday, workouts.filter((w) => w.date === today), go),
     weekCard(ws, today, workouts, runs),
     weightCard(weights, go),
     goalsCard(go),
@@ -54,8 +59,13 @@ function caloriesCard(targets, items, go) {
       macro('חלבון', 'protein'), macro('פחמימות', 'carbs'), macro('שומן', 'fat')));
 }
 
-function todayCard(plans, go) {
+function todayCard(plans, doneToday, go) {
   const plan = plans[0];
+  if (doneToday.length) {
+    return h('div', { class: 'card stack' },
+      h('div', { class: 'card-head' }, h('span', { class: 'muted' }, 'האימון של היום'), h('span', { class: 'ok-text', style: { fontSize: '12px' } }, 'בוצע')),
+      doneToday.map((w) => h('div', { class: 'title ltr', style: { textAlign: 'right' } }, w.title)));
+  }
   if (!plan) {
     return h('div', { class: 'card stack' },
       h('span', { class: 'muted' }, 'האימון של היום'),

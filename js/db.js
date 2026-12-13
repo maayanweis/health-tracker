@@ -51,13 +51,17 @@ async function store(name, mode = 'readonly') {
 export async function get(name, key) { return done((await store(name)).get(key)); }
 export async function all(name) { return done((await store(name)).getAll()); }
 export async function count(name) { return done((await store(name)).count()); }
-export async function del(name, key) { return done((await store(name, 'readwrite')).delete(key)); }
+export async function del(name, key, { silent = false } = {}) {
+  await done((await store(name, 'readwrite')).delete(key));
+  if (!silent) notifyChange();
+}
 
-export async function put(name, value) {
+/** Save a record. { silent: true } skips the redraw (used while typing in a workout). */
+export async function put(name, value, { silent = false } = {}) {
   if (STORES[name].keyPath === 'id' && !value.id) value.id = newId();
   value.updatedAt = Date.now();
   await done((await store(name, 'readwrite')).put(value));
-  notifyChange();
+  if (!silent) notifyChange();
   return value;
 }
 
@@ -71,8 +75,8 @@ export async function getSetting(key, fallback = null) {
   const row = await get('settings', key);
   return row ? row.value : fallback;
 }
-export async function setSetting(key, value) {
-  return put('settings', { key, value });
+export async function setSetting(key, value, opts) {
+  return put('settings', { key, value }, opts);
 }
 
 export function newId() {

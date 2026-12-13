@@ -7,6 +7,9 @@ import nutrition from './screens/nutrition.js';
 import goals from './screens/goals.js';
 import settings from './screens/settings.js';
 import soon from './screens/soon.js';
+import workout from './screens/workout.js';
+import exercise from './screens/exercise.js';
+import { seedTemplates } from './templates.js';
 
 // nav: true = the pill bar is shown; tab = which pill is active.
 const ROUTES = {
@@ -16,7 +19,9 @@ const ROUTES = {
   goals: { render: goals, nav: true, tab: 'goals' },
   settings: { render: settings, nav: true },
   // Filled in by later tasks; full-screen flows hide the bar to keep focus.
-  workout: { render: soon('אימון כוח', 'משימה 3'), nav: false },
+  // #/workout = choose a template (bar shown); #/workout/active = live session (bar hidden)
+  workout: { render: workout, nav: (params) => !params[0] },
+  exercise: { render: exercise, nav: false },
   run: { render: soon('ריצה', 'משימה 4'), nav: false },
   food: { render: soon('הוספת מזון', 'משימה 5'), nav: false },
   weigh: { render: soon('שקילה', 'משימה 6'), nav: false },
@@ -45,7 +50,8 @@ async function render() {
   const seq = ++renderSeq;
   const { name, params, query } = parseHash();
   const route = ROUTES[name];
-  document.body.classList.toggle('no-nav', !route.nav);
+  const showNav = typeof route.nav === 'function' ? route.nav(params) : route.nav;
+  document.body.classList.toggle('no-nav', !showNav);
   renderNav(route.tab);
   const view = document.getElementById('view');
   const frag = document.createDocumentFragment();
@@ -92,6 +98,7 @@ function openAddSheet() {
 
 async function start() {
   await db.open();
+  await seedTemplates();
   db.persist().catch(() => {}); // best effort; status is shown in settings
   window.addEventListener('hashchange', render);
   db.onChange(() => { if (!document.querySelector('.sheet')) render(); });
