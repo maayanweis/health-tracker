@@ -11,6 +11,7 @@ import workout from './screens/workout.js';
 import exercise from './screens/exercise.js';
 import run from './screens/run.js';
 import runs from './screens/runs.js';
+import food from './screens/food.js';
 import { seedTemplates } from './templates.js';
 
 // nav: true = the pill bar is shown; tab = which pill is active.
@@ -26,7 +27,7 @@ const ROUTES = {
   exercise: { render: exercise, nav: false },
   run: { render: run, nav: false },
   runs: { render: runs, nav: false },
-  food: { render: soon('הוספת מזון', 'משימה 5'), nav: false },
+  food: { render: food, nav: false },
   weigh: { render: soon('שקילה', 'משימה 6'), nav: false },
 };
 
@@ -98,7 +99,7 @@ function openAddSheet() {
     item('dumbbell', 'אימון כוח', 'Push · Pull · Legs', 'workout', { color: 'var(--lime)' }),
     item('run', 'ריצה', 'מקטעים ידניים', 'run', { color: 'var(--run)' }),
     item('watch', 'ייבוא ריצה מהשעון', 'קובץ TCX מ-Garmin Connect', 'run/import', { color: 'var(--run)' }),
-    item('food', 'ארוחה', 'חיפוש או הקלדה ידנית', 'food', { color: 'var(--food)' }),
+    item('food', 'ארוחה', 'חיפוש, ברקוד או הקלדה ידנית', 'food', { color: 'var(--food)' }),
     item('scale', 'שקילה', 'פעם בשבוע', 'weigh', { color: 'var(--weight)' }),
   ));
 }

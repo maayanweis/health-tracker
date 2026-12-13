@@ -1,44 +1,64 @@
-// Nutrition: what's left today and today's meals. Adding food comes in task 5.
+// Nutrition: what's left for the day, macros, and the day's meals. Tap an item to edit it.
 import { h, icon, bar, fmt } from '../ui.js';
 import * as db from '../db.js';
-import { iso, longLabel } from '../dates.js';
+import { iso, addDays, longLabel } from '../dates.js';
+import { MEALS, MACROS, sumItems, amountText } from '../food.js';
+import { editEntry } from './food.js';
 
-const MEALS = [
-  { id: 'breakfast', label: 'בוקר' },
-  { id: 'lunch', label: 'צהריים' },
-  { id: 'dinner', label: 'ערב' },
-  { id: 'snack', label: 'ביניים' },
-];
-
-export default async function nutrition(root, { go }) {
+export default async function nutrition(root, { go, query }) {
   const today = iso();
-  const [targets, items] = await Promise.all([db.getSetting('targets'), db.between('foodLog', today, today)]);
-  const sum = (k) => items.reduce((s, it) => s + (it[k] || 0), 0);
+  let date = query.get('date') || today;
+  if (date > today) date = today;
+  const [targets, items] = await Promise.all([db.getSetting('targets'), db.between('foodLog', date, date)]);
+  items.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const eaten = sumItems(items);
+  const isToday = date === today;
+  const dayLink = (d) => go(d === today ? 'nutrition' : `nutrition?date=${d}`);
 
-  const summary = targets
-    ? h('div', { class: 'card' },
-      h('div', { class: 'muted' }, 'חסר עד סוף היום'),
-      h('div', { class: 'big num', style: { color: 'var(--food)', margin: '2px 0 10px' } }, fmt.int(Math.max(0, targets.kcal - sum('kcal'))), ' ', h('small', null, 'קק"ל')),
-      bar(sum('kcal') / targets.kcal, 'food'))
-    : h('div', { class: 'card stack' },
-      h('div', { class: 'muted' }, 'חסר עד סוף היום'),
-      h('div', { class: 'empty' }, 'היעד היומי יחושב אחרי שתמלא/י פרופיל בהגדרות.'));
+  const left = targets ? targets.kcal - eaten.kcal : null;
+  const summary = h('div', { class: 'card stack' },
+    targets
+      ? [
+        h('div', { class: 'card-head' },
+          h('span', { class: 'muted' }, left >= 0 ? (isToday ? 'חסר עד סוף היום' : 'חסר באותו יום') : 'מעל היעד'),
+          h('span', { class: 'muted num' }, `${fmt.int(eaten.kcal)} / ${fmt.int(targets.kcal)}`)),
+        h('div', { class: 'big num', style: { color: 'var(--food)' } }, fmt.int(Math.abs(left)), ' ', h('small', null, 'קק"ל')),
+        bar(eaten.kcal / targets.kcal, 'food'),
+      ]
+      : [
+        h('div', { class: 'muted' }, 'נאכל היום'),
+        h('div', { class: 'big num', style: { color: 'var(--food)' } }, fmt.int(eaten.kcal), ' ', h('small', null, 'קק"ל')),
+        h('div', { class: 'empty', style: { padding: 0 } }, 'היעד היומי יחושב מהמשקל והפרופיל (משימה 6).'),
+      ],
+    h('div', { class: 'macros' }, MACROS.map((m) => {
+      const t = targets?.[m.id];
+      return h('div', null,
+        h('div', { class: 'muted', style: { fontSize: '12px' } }, m.label),
+        h('div', { class: 'm-val num' }, fmt.int(eaten[m.id]), t ? h('small', null, ` / ${fmt.int(t)} ג׳`) : h('small', null, ' ג׳')),
+        t ? bar(eaten[m.id] / t, 'food', true) : null);
+    })));
 
   root.append(
-    h('div', { class: 'page-head' }, h('h1', null, 'תזונה'), h('span', { class: 'sub' }, longLabel(today))),
+    h('div', { class: 'page-head' },
+      h('h1', null, 'תזונה'),
+      h('div', { class: 'day-nav' },
+        h('button', { class: 'icon-btn', 'aria-label': 'יום קודם', onClick: () => dayLink(addDays(date, -1)) }, icon('chevR', 18)),
+        h('span', { class: 'sub' }, isToday ? 'היום' : longLabel(date)),
+        h('button', { class: 'icon-btn', 'aria-label': 'יום הבא', disabled: isToday, style: isToday ? { opacity: 0.3 } : null, onClick: () => dayLink(addDays(date, 1)) }, icon('chevL', 18)))),
     summary,
-    h('div', { style: { display: 'flex', gap: '8px' } },
-      h('button', { class: 'btn ghost', style: { flex: 1, justifyContent: 'flex-start', color: 'var(--muted)' }, onClick: () => go('food') }, icon('search', 18), 'חיפוש מזון או מוצר'),
-      h('button', { class: 'btn ghost', onClick: () => go('food/manual') }, 'ידני')),
-    MEALS.map((meal) => {
+    h('button', { class: 'btn ghost block', style: { justifyContent: 'flex-start', color: 'var(--muted)' }, onClick: () => go(`food?date=${date}`) }, icon('search', 18), 'חיפוש מזון, מוצר או ברקוד'),
+    ...MEALS.map((meal) => {
       const list = items.filter((it) => it.meal === meal.id);
+      const s = sumItems(list);
       return h('div', { class: 'card stack' },
-        h('div', { class: 'card-head' },
-          h('span', { style: { fontWeight: 500 } }, meal.label),
-          list.length
-            ? h('span', { class: 'muted' }, `${fmt.int(list.reduce((s, x) => s + x.kcal, 0))} קק"ל`)
-            : h('button', { class: 'btn small', style: { background: 'var(--food)' }, onClick: () => go(`food?meal=${meal.id}`) }, '+ הוספה')),
-        list.map((it) => h('div', { class: 'list-row' }, h('span', null, it.name), h('span', { class: 'muted' }, `${fmt.int(it.kcal)} · ${fmt.int(it.protein || 0)} ח'`))));
+        h('div', { class: 'card-head', style: { alignItems: 'center' } },
+          h('span', null, h('span', { style: { fontWeight: 500 } }, meal.label),
+            list.length ? h('span', { class: 'muted' }, ` · ${fmt.int(s.kcal)} קק"ל · ${fmt.int(s.protein)} ח'`) : null),
+          h('button', { class: 'btn small', style: { background: 'var(--food)' }, 'aria-label': `הוספה ל${meal.label}`, onClick: () => go(`food?meal=${meal.id}&date=${date}`) }, '+ הוספה')),
+        list.map((it) => h('button', { class: 'list-row entry', onClick: () => editEntry(it) },
+          h('span', { class: 'fr-name', style: { display: 'flex', flexDirection: 'column' } }, it.name,
+            h('small', { class: 'muted', style: { fontSize: '12px' } }, amountText(it.qty, it.unitLabel))),
+          h('span', { class: 'muted num' }, `${fmt.int(it.kcal)} · ${fmt.int(it.protein || 0)} ח'`))));
     }),
   );
 }

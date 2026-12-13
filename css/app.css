@@ -255,3 +255,39 @@ select.field { padding: 0 6px; appearance: none; -webkit-appearance: none; }
 .effort { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
 .effort button { height: 38px; border: 0; border-radius: 10px; background: var(--bg); color: var(--text-2); font-size: 14px; padding: 0; }
 .effort button.on { background: var(--run); color: var(--bg); font-weight: 700; }
+
+/* ---------- nutrition ---------- */
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.faint { color: var(--faint); }
+.chip.on.food { background: var(--food); border-color: var(--food); }
+.search-row { position: relative; display: flex; gap: 8px; align-items: center; }
+.search-row .field { padding-inline-start: 38px; height: 48px; }
+.search-row .search-ic { position: absolute; inset-inline-start: 12px; top: 15px; color: var(--muted); pointer-events: none; }
+.food-row {
+  width: 100%; border: 0; background: none; color: var(--text); text-align: start;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  min-height: 52px; padding: 6px 0; border-top: 1px solid #262626; font-size: 15px;
+}
+.card .muted + .food-row { border-top: 0; }
+.food-row .fr-name { display: flex; flex-direction: column; min-width: 0; }
+.food-row .fr-name small, .food-row .fr-num small { color: var(--muted); font-size: 12px; }
+.food-row .fr-num { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-size: 13px; color: var(--muted); }
+.food-row .fr-num b { color: var(--text); font-size: 15px; font-weight: 600; }
+.qty-row { display: flex; gap: 14px; align-items: center; }
+.qty-row .qty { width: 96px; height: 56px; font-size: 22px; flex: none; }
+.amount-result { display: flex; flex-direction: column; gap: 2px; }
+.amount-result .big { font-size: 30px; }
+.macro-mini { display: flex; gap: 12px; font-size: 13px; color: var(--muted); }
+.macro-mini b { color: var(--text); font-weight: 600; }
+.mf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mf { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.mf .field { width: 100%; }
+.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; padding: 0 4px; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--food); }
+.scan-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; background: #000; }
+.macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.macros .m-val { font-size: 15px; font-weight: 600; margin: 2px 0 6px; }
+.macros .m-val small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.day-nav { display: flex; align-items: center; gap: 4px; }
+.entry { width: 100%; border: 0; background: none; color: var(--text); text-align: start; padding: 6px 0; }
+.stack > .field, .mf .field { flex: none; }
