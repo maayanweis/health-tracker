@@ -17,6 +17,7 @@ import profile from './screens/profile.js';
 import weekPlan from './screens/week-plan.js';
 import { seedTemplates } from './templates.js';
 import { initSwipe, slideIn } from './swipe.js';
+import { iso } from './dates.js';
 
 // nav: true = the pill bar is shown; tab = which pill is active.
 const ROUTES = {
@@ -130,11 +131,11 @@ async function start() {
     hasNeighbor: (dir) => TAB_ORDER[shownTab + dir] !== undefined,
     commit: (dir) => go(TAB_ORDER[shownTab + dir]),
   });
-  // Open past midnight (or back after a while): redraw so "today" is today.
-  let day = new Date().toDateString();
+  // Back after the day turned over (04:00): redraw so "today" is today.
+  let day = iso();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    const now = new Date().toDateString();
+    const now = iso();
     if (now !== day && !document.querySelector('.sheet')) { day = now; render(); }
   });
   db.onChange(() => { if (!document.querySelector('.sheet')) render(); });

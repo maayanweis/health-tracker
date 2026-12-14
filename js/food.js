@@ -4,6 +4,7 @@
 // plus optional household units, e.g. { label: 'ביצה', g: 55 }.
 // A log entry keeps its own copy of the numbers, so editing a food never rewrites history.
 import * as db from './db.js';
+import { DAY_START_HOUR } from './dates.js';
 
 export const MEALS = [
   { id: 'breakfast', label: 'בוקר' },
@@ -13,10 +14,10 @@ export const MEALS = [
 ];
 export const mealLabel = (id) => MEALS.find((m) => m.id === id)?.label || '';
 
-/** Meal that fits the clock: before 11 breakfast, before 16 lunch, before 22 dinner. */
+/** Meal that fits the clock: before 11 breakfast, before 16 lunch, before 22 dinner, late night snack. */
 export function mealNow(d = new Date()) {
   const hr = d.getHours();
-  return hr < 11 ? 'breakfast' : hr < 16 ? 'lunch' : hr < 22 ? 'dinner' : 'snack';
+  return hr < DAY_START_HOUR ? 'snack' : hr < 11 ? 'breakfast' : hr < 16 ? 'lunch' : hr < 22 ? 'dinner' : 'snack';
 }
 
 export const MACROS = [

@@ -4,7 +4,7 @@
 
 import { h, icon, openSheet, toast } from '../ui.js';
 import * as db from '../db.js';
-import { iso } from '../dates.js';
+import { iso, dayOf } from '../dates.js';
 import {
   RUN_TYPES, SEGMENT_KINDS, typeLabel, kindLabel, parseTime, fmtTime, fmtPace, fmtDist, pace, summarize, parseTcx, guessType,
 } from '../run.js';
@@ -24,7 +24,7 @@ function save(now = false) {
 function blankDraft() {
   const now = new Date();
   return {
-    editingId: null, date: iso(now), startTime: now.toTimeString().slice(0, 5),
+    editingId: null, date: dayOf(now), startTime: now.toTimeString().slice(0, 5),
     type: null, segments: [], avgHr: null, effort: null, notes: '', source: 'manual',
   };
 }
@@ -268,7 +268,7 @@ async function importScreen(root, { go }) {
       const segments = parsed.segments;
       D = {
         ...blankDraft(),
-        date: iso(parsed.start),
+        date: dayOf(parsed.start),
         startTime: parsed.start.toTimeString().slice(0, 5),
         type: guessType(segments),
         segments,
